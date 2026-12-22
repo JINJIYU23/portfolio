@@ -1,6 +1,7 @@
 import frameOne from "../assets/mascot/climb-one.webp";
 import frameTwo from "../assets/mascot/climb-two.webp";
 import frameWave from "../assets/mascot/climb-wave.webp";
+import standing from "../assets/mascot/stand.webp";
 
 /**
  * 줄 타는 정주. 세 컷은 같은 크롭이라 그대로 겹쳐 바꿔 끼운다.
@@ -23,6 +24,12 @@ export const CLIMBER = {
   lean: 0.534,
   /** 얼굴: 두 눈의 가운데, 얼굴 그림 1단위의 크기(너비 대비), 머리 기울기(도) */
   face: { x: 0.5016, y: 0.326, k: 0.001672, tilt: -21.1 },
+  /**
+   * 줄을 잡기 전, 히어로에 서 있는 정주(정면, 줄 없음). 줄 타는 컷과 같은 상자 안에, 얼굴(두 눈의 가운데)이
+   * 같은 자리에 오도록 놓는다. 그래서 줄을 잡는 순간 머리는 제자리에서 기울기만 하고 몸만 바뀐다.
+   * left·top·w는 상자 대비 위치와 너비, cx·cy는 이 그림의 한가운데, scale은 서 있을 때의 크기 배율.
+   */
+  stand: { src: standing, w: 0.8026, left: 0.0944, top: 0.1441, cx: 0.4957, cy: 0.4711, scale: 1.15 },
   /** 컷마다 `hand` = 페이지의 줄이 윗주먹 안으로 사라지는 세로 위치 */
   frames: {
     /** 두 손으로 잡은 기본 자세 */

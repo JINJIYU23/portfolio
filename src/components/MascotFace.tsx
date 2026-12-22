@@ -28,18 +28,19 @@ export interface MascotFaceHandle {
   surprise(now: number, ms: number): void;
   /** 잠깐 눈웃음 (ms) */
   cheer(now: number, ms: number): void;
+  /** 머리 기울기(도). 서 있을 땐 0, 줄을 잡으면 그림의 머리 각도만큼 기운다. */
+  setTilt(deg: number): void;
 }
 
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
-/** 정주의 머리 위에 얼굴을 얹는 자리. 기울어진 머리에 맞춰 두 눈의 가운데를 축으로 돌린다. */
+/** 정주의 머리 위에 얼굴을 얹는 자리. 머리가 기울면 두 눈의 가운데를 축으로 같이 돈다 (setTilt). */
 const PLACEMENT: CSSProperties = {
   width: `${VIEW.w * CLIMBER.face.k * 100}%`,
   height: `${VIEW.h * CLIMBER.face.k * CLIMBER.aspect * 100}%`,
   left: `${(CLIMBER.face.x - VIEW.eyeX * CLIMBER.face.k) * 100}%`,
   top: `${(CLIMBER.face.y - VIEW.eyeY * CLIMBER.face.k * CLIMBER.aspect) * 100}%`,
   transformOrigin: `${(VIEW.eyeX / VIEW.w) * 100}% ${(VIEW.eyeY / VIEW.h) * 100}%`,
-  rotate: `${CLIMBER.face.tilt}deg`,
 };
 
 /**
@@ -52,7 +53,7 @@ const MascotFace = forwardRef<MascotFaceHandle>(function MascotFace(_, ref) {
   const eyesRef = useRef<SVGGElement>(null);
   const mouthRef = useRef<SVGGElement>(null);
   const ballRefs = useRef<(SVGGElement | null)[]>([]);
-  const s = useRef({ gx: 0, gy: 0, blinkAt: 1400, blinkStart: -1, mouthUntil: 0, cheerUntil: 0 });
+  const s = useRef({ gx: 0, gy: 0, blinkAt: 1400, blinkStart: -1, mouthUntil: 0, cheerUntil: 0, tilt: 0 });
 
   useImperativeHandle(ref, () => ({
     update(o, now, dt) {
@@ -76,8 +77,8 @@ const MascotFace = forwardRef<MascotFaceHandle>(function MascotFace(_, ref) {
         tx *= 1 - o.down;
         ty = Math.max(ty, 6.5 * o.down);
       }
-      // 머리가 기울어 있으니, 화면 기준 방향을 얼굴 기준 방향으로 돌려 준다
-      const a = (-CLIMBER.face.tilt * Math.PI) / 180;
+      // 머리가 기울어 있으면, 화면 기준 방향을 얼굴 기준 방향으로 돌려 준다
+      const a = (-f.tilt * Math.PI) / 180;
       const lx = tx * Math.cos(a) - ty * Math.sin(a);
       const ly = tx * Math.sin(a) + ty * Math.cos(a);
       const k = 1 - Math.exp(-dt * 11);
@@ -115,6 +116,11 @@ const MascotFace = forwardRef<MascotFaceHandle>(function MascotFace(_, ref) {
     },
     cheer(now, ms) {
       s.current.cheerUntil = now + ms;
+    },
+    setTilt(deg) {
+      if (deg === s.current.tilt) return;
+      s.current.tilt = deg;
+      if (svgRef.current) svgRef.current.style.rotate = `${deg.toFixed(2)}deg`;
     },
   }));
 
