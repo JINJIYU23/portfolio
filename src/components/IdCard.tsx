@@ -72,19 +72,24 @@ export default function IdCard({ imageSrc, altText, name, role, id, checklist }:
   const rotateZ = useTransform(() => cursorSwing.get() + dropSwing.get());
   const fx = useRef({ t0: 0, y: 0, v: 0, th: 0, vth: 0, started: false, caught: false, done: false, catchAt: -1e9, twang: 0 });
 
-  /** Rope from its top to the card's clip. `slack` px of spare length bow it sideways; just after a catch it quivers. */
+  /**
+   * Rope from its top to the card's clip. Its top is where the mascot's own rope ends (at its feet), so it must
+   * leave that point straight down, as one rope: spare length (`slack` px) gathers into a belly lower down, never
+   * at the top. Just after a catch the taut rope quivers a little.
+   */
   const drawRope = (len: number, slack: number, now: number) => {
     const f = fx.current;
-    let bow = slack > 0.5 ? 0.62 * Math.sqrt((3 * len * slack) / 8) : 0;
-    if (!bow) {
+    if (len <= 1) return ropeD.set("");
+    const belly = slack > 0.5 ? 0.5 * Math.sqrt((3 * len * slack) / 8) : 0; // how far the slack rope hangs to the side
+    let quiver = 0;
+    if (!belly) {
       const tau = (now - f.catchAt) / 1000;
-      if (tau >= 0 && tau < 0.7) bow = f.twang * Math.exp(-tau / 0.16) * Math.sin(2 * Math.PI * 13 * tau);
+      if (tau >= 0 && tau < 0.7) quiver = f.twang * Math.exp(-tau / 0.16) * Math.sin(2 * Math.PI * 13 * tau);
     }
-    ropeD.set(
-      len > 1
-        ? `M0 0C${(bow * 0.9).toFixed(1)} ${(len * 0.3).toFixed(1)} ${(bow * 1.15).toFixed(1)} ${(len * 0.74).toFixed(1)} 0 ${len.toFixed(1)}`
-        : "",
-    );
+    // A cubic that starts vertical: the first handle sits straight below the top; only the second moves sideways.
+    // (2.27 = 1 / the curve's weight on that handle at its widest point, so `belly` is the real sideways reach.)
+    const side = belly * 2.27 + quiver * 2.27;
+    ropeD.set(`M0 0C0 ${(len * 0.34).toFixed(1)} ${side.toFixed(1)} ${(len * 0.72).toFixed(1)} 0 ${len.toFixed(1)}`);
   };
 
   useAnimationFrame((_, delta) => {

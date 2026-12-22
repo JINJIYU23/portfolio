@@ -57,7 +57,7 @@
 .rope__g { filter: drop-shadow(var(--rope-glow)); }
 .rope__base { stroke: color-mix(in oklch, var(--color-rope) 80%, black); }
 .rope__mid { stroke: var(--color-rope); }
-.rope__hi { stroke: color-mix(in oklch, var(--color-rope) 72%, white); }
+.rope__hi { stroke: color-mix(in oklch, var(--color-rope) 84%, white); }
 .rope--intro { animation: rope-in 320ms var(--ease-out) backwards; }
 @keyframes rope-in { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
 /* The mascot's face is drawn over the (face-less) images: MascotFace.tsx moves the eyes and swaps these states. */

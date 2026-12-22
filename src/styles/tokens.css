@@ -8,7 +8,7 @@
   --rope-fill: linear-gradient(90deg,
     color-mix(in oklch, var(--color-rope) 80%, black) 0 19%,
     var(--color-rope) 19% 40%,
-    color-mix(in oklch, var(--color-rope) 72%, white) 40% 60%,
+    color-mix(in oklch, var(--color-rope) 84%, white) 40% 60%,
     var(--color-rope) 60% 81%,
     color-mix(in oklch, var(--color-rope) 80%, black) 81%);
   --rope-glow: 0 0 5px color-mix(in oklch, var(--color-accent) 30%, transparent);

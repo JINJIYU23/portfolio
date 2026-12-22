@@ -47,8 +47,7 @@ export default function Climber() {
     const nav = document.querySelector<HTMLElement>(".nav-pill");
     const xp = document.getElementById("experience");
     const card = document.querySelector<HTMLElement>(".idcard");
-    const strap = card?.querySelector<HTMLElement>(".idcard__strap");
-    if (!root || !swing || !rope || !hero || !slot || !nav || !xp || !card || !strap) return;
+    if (!root || !swing || !rope || !hero || !slot || !nav || !xp || !card) return;
     const itemEls = Array.from(xp.querySelectorAll<HTMLElement>(".tl__item"));
     const live = Array.from(rope.querySelectorAll<SVGPathElement>(".rope__live"));
     const trail = Array.from(rope.querySelectorAll<SVGPathElement>(".rope__trail"));
@@ -65,7 +64,6 @@ export default function Climber() {
       spineX: 0,
       cardTop: 0,
       cardCx: 0,
-      strapH: 0,
       nav: { l: 0, r: 0, b: 0 },
       items: [] as { cy: number; h: number; side: -1 | 1 }[],
     };
@@ -81,7 +79,6 @@ export default function Climber() {
       const cr = card.getBoundingClientRect();
       M.cardTop = cr.top + S;
       M.cardCx = cr.left + cr.width / 2;
-      M.strapH = strap.offsetHeight;
       const nr = nav.getBoundingClientRect();
       M.nav = { l: nr.left, r: nr.right, b: nr.bottom };
       M.items = itemEls.map((el) => {
@@ -148,7 +145,9 @@ export default function Climber() {
       const figBot = CLIMBER.feet * hImg;
       const pinC = lerp(M.slot.top + M.slot.h / 2, M.vh * PIN, easeInOut(P));
       let top = pinC - (figTop + figBot) / 2;
-      const endTop = M.cardTop + M.strapH * 0.35 - figBot;
+      // 줄 끝: 정주가 잡은 줄의 끝(발끝)이 사원증 줄이 시작하는 자리에 딱 닿는 곳에서 멈춘다.
+      // 그래야 사원증 줄이 몸 뒤 어딘가가 아니라 정주가 잡은 바로 그 줄에서 이어져 나온다. (2px는 이음매를 덮는 겹침)
+      const endTop = M.cardTop + 2 - CLIMBER.ropeEnd * hImg;
       // 넓은 화면에선 줄이 가운데라 사원증까지 한 줄로 이어진다. 좁은 화면에선 줄이 왼쪽 레일이라
       // 정주는 레일 끝에서 멈추고, 사원증은 가운데에서 따로 떨어진다 (카드 위를 가로질러 가지 않도록).
       const ropeX = lerp(M.slot.cx, M.spineX, easeInOut(P));
