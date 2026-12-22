@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { animate, motion, useMotionValue, useSpring, useTransform } from "motion/react";
+import { motion, useAnimationFrame, useMotionValue, useSpring, useTransform } from "motion/react";
 import useReducedMotion from "../hooks/useReducedMotion";
+import { descent, useDescent } from "../lib/descentStore";
 import "../styles/IdCard.css";
 
 interface IdCardProps {
@@ -14,34 +15,39 @@ interface IdCardProps {
 }
 
 const swing = { stiffness: 90, damping: 14, mass: 1.2 };
-const clamp = (v: number, lim = 1) => Math.max(-lim, Math.min(lim, v));
+const clamp = (v: number, lo = -1, hi = 1) => Math.max(lo, Math.min(hi, v));
+const smooth = (t: number) => t * t * (3 - 2 * t);
 
-const DROP_FROM = -720; // starts well above the section, so it slides a long way down the hero thread
-const DROP_DELAY = 0.25; // card lets go while the strap is still whipping down
-const DROP_DURATION = 1.35;
-const CATCH_AT = 0.52; // fraction of DROP_DURATION where the lanyard snaps taut (~0.7s of free fall)
-/** Free fall accelerates past the rest point, then the strap yanks it back with decaying bounces. */
-const dropKeyframes = [DROP_FROM, 48, -22, 12, -6, 2, 0];
-const dropTimes = [0, CATCH_AT, 0.63, 0.74, 0.85, 0.94, 1];
-const dropEase = [[0.6, 0, 1, 0.5], "easeOut", "easeIn", "easeOut", "easeIn", "easeOut"] as const;
+// The drop: the card falls on a rope that pays out behind it, the rope snaps taut and stretches like a bungee,
+// throws the card back up (the rope goes slack and bows), and the bounces die down.
+const WINDUP = 150; // ms between the trigger and the release
+const GRAVITY = 5200; // px/s² while the rope is slack
+const STIFFNESS = 430; // rope pull per px of stretch
+const DAMPING = 9; // how much each catch absorbs (roughly halves the bounce)
+const START = 0.9; // the card starts this fraction of the rope length above its resting place
 
 /**
- * Employee badge hanging from a lanyard that continues the hero thread. The strap is always there;
- * the card drops down it once you've scrolled the strap top up to the top third of the screen, then swings on landing.
- * (In-view alone fires too early on tall screens, where About already peeks in on load.)
- * Then it swings toward the cursor, tilts with scroll velocity, and flips on hover (pointer devices)
+ * Employee badge on the end of the mascot's rope. When the climbing mascot reaches the end of its rope it lets the
+ * card go: the card drops, the rope catches it and it bounces and swings to rest (see the constants above).
+ * After that it swings toward the cursor, tilts with scroll velocity, and flips on hover (pointer devices)
  * or tap / Enter to reveal the checklist.
+ * The rope is drawn as a curve so it can bow when slack and quiver when it snaps taut; the bar-shaped strap
+ * element only reserves its space.
  */
 export default function IdCard({ imageSrc, altText, name, role, id, checklist }: IdCardProps) {
   const reduce = useReducedMotion();
   const ref = useRef<HTMLDivElement>(null);
+  const strapRef = useRef<HTMLSpanElement>(null);
+  const ropeRef = useRef<SVGSVGElement>(null);
   const [flipped, setFlipped] = useState(false);
   const [hovering, setHovering] = useState(false);
-  // True while the card is dropping or hanging. Set when the strap top rises past 30% of the viewport
-  // with the card on screen; cleared again if the card leaves the screen before it has landed, so a
-  // fast scroll past the section doesn't burn the drop while nobody's looking.
-  const [dropped, setDropped] = useState(reduce);
-  const [landed, setLanded] = useState(reduce);
+
+  // The mascot lets the card go. If no mascot is climbing (it failed to start), fall back to the card's own
+  // trigger: drop once the top of the rope has scrolled up to the top third of the screen.
+  const guided = useDescent((s) => s.active);
+  const released = useDescent((s) => s.dropped);
+  const [selfReleased, setSelfReleased] = useState(false);
+  const dropped = reduce || (guided ? released : selfReleased);
 
   // Cursor offset from the card centre, -1..1
   const mx = useMotionValue(0);
@@ -51,24 +57,106 @@ export default function IdCard({ imageSrc, altText, name, role, id, checklist }:
   const sx = useSpring(mx, swing);
   const sy = useSpring(my, swing);
   const ss = useSpring(sv, { stiffness: 70, damping: 12, mass: 1 });
-  const rotateZ = useTransform(sx, [-1, 1], [-9, 9]); // pendulum swing around the strap
+  const cursorSwing = useTransform(sx, [-1, 1], [-9, 9]); // pendulum swing around the rope top
   const leanX = useTransform(sy, [-1, 1], [6, -6]); // lean toward the cursor
   const scrollX = useTransform(ss, [-1, 1], [-14, 14]); // perspective tilt while scrolling
   const rotateX = useTransform(() => leanX.get() + scrollX.get());
 
-  // Drop timeline. One set of motion values so the strap stretch, the card's fall and the jolt stay in sync.
-  const strapRef = useRef<HTMLSpanElement>(null);
-  const strapBase = useMotionValue(reduce ? 1 : 0); // strap whipping down from the hero thread
-  const dropY = useMotionValue(reduce ? 0 : DROP_FROM);
+  // Drop state. One simulation drives the card, the rope and the swing so they stay in sync.
+  const dropY = useMotionValue(0);
   const dropOpacity = useMotionValue(reduce ? 1 : 0);
-  const jolt = useMotionValue(0); // clip rattle on the catch, degrees
-  const squash = useMotionValue(1); // stretch while falling, compress on the catch
-  // Past its rest point the card pulls the strap with it, so the strap bottom stays on the clip.
-  const strapScaleY = useTransform(() => {
-    const over = Math.max(0, dropY.get());
-    const h = strapRef.current?.offsetHeight || 192;
-    return strapBase.get() * (1 + over / h);
+  const scaleX = useMotionValue(1);
+  const scaleY = useMotionValue(1);
+  const dropSwing = useMotionValue(0); // degrees
+  const ropeD = useMotionValue("");
+  const rotateZ = useTransform(() => cursorSwing.get() + dropSwing.get());
+  const fx = useRef({ t0: 0, y: 0, v: 0, th: 0, vth: 0, started: false, caught: false, done: false, catchAt: -1e9, twang: 0 });
+
+  /** Rope from its top to the card's clip. `slack` px of spare length bow it sideways; just after a catch it quivers. */
+  const drawRope = (len: number, slack: number, now: number) => {
+    const f = fx.current;
+    let bow = slack > 0.5 ? 0.62 * Math.sqrt((3 * len * slack) / 8) : 0;
+    if (!bow) {
+      const tau = (now - f.catchAt) / 1000;
+      if (tau >= 0 && tau < 0.7) bow = f.twang * Math.exp(-tau / 0.16) * Math.sin(2 * Math.PI * 13 * tau);
+    }
+    ropeD.set(
+      len > 1
+        ? `M0 0C${(bow * 0.9).toFixed(1)} ${(len * 0.3).toFixed(1)} ${(bow * 1.15).toFixed(1)} ${(len * 0.74).toFixed(1)} 0 ${len.toFixed(1)}`
+        : "",
+    );
+  };
+
+  useAnimationFrame((_, delta) => {
+    if (reduce) return;
+    const f = fx.current;
+    const H = strapRef.current?.offsetHeight || 192;
+    const now = performance.now();
+    if (!dropped) {
+      if (f.t0) {
+        Object.assign(f, { t0: 0, started: false, caught: false, done: false, th: 0, vth: 0 });
+        dropOpacity.set(0);
+        dropSwing.set(0);
+        ropeD.set("");
+      }
+      return;
+    }
+    if (!f.t0) f.t0 = now;
+    if (now - f.t0 < WINDUP) return;
+    if (!f.started) Object.assign(f, { started: true, y: -H * START, v: 260 });
+
+    const dt = Math.min(1 / 30, Math.max(0.001, delta / 1000));
+    const h = dt / 4;
+    for (let i = 0; i < 4; i++) {
+      if (!f.done) {
+        const taut = f.y > 0;
+        f.v += (taut ? -STIFFNESS * f.y - DAMPING * f.v : GRAVITY) * h;
+        const before = f.y;
+        f.y += f.v * h;
+        if (before <= 0 && f.y > 0) {
+          // The rope snaps taut: it flashes and quivers (harder catches quiver more).
+          f.catchAt = now;
+          f.twang = 7 * clamp(f.v / 1300, 0, 1);
+          if (!f.caught) {
+            f.caught = true;
+            f.vth += 0.7; // the first catch kicks the card sideways into a swing
+            const rope = ropeRef.current;
+            rope?.classList.add("is-taut");
+            window.setTimeout(() => rope?.classList.remove("is-taut"), 60);
+            descent.emitCatch(f.v); // and yanks the mascot holding the other end
+          }
+        }
+        if (f.caught && Math.abs(f.y) < 0.4 && Math.abs(f.v) < 14) Object.assign(f, { y: 0, v: 0, done: true });
+      }
+      // The sideways swing keeps dying down after the bounces have stopped.
+      f.vth += (-34 * f.th - 1.7 * f.vth) * h;
+      f.th += f.vth * h;
+    }
+
+    // The card grows as it falls and is full size exactly when the rope catches it.
+    const pop = f.caught ? 1 : 0.14 + 0.86 * smooth(clamp(1 - f.y / (-H * START), 0, 1));
+    const stretch = f.done ? 0 : clamp(f.v / 14000, -0.07, 0.08); // long while falling, squashed on the catch
+    dropY.set(f.y);
+    scaleX.set(pop);
+    scaleY.set(pop * (1 + stretch));
+    dropOpacity.set(clamp((now - f.t0 - WINDUP) / 50, 0, 1));
+    dropSwing.set((f.th * 180) / Math.PI);
+    // First fall: the rope pays out behind the card. After the first catch its length is fixed, so when the card
+    // is thrown back up the spare length bows.
+    drawRope(H + f.y, f.caught ? Math.max(0, -f.y) : 0, now);
   });
+
+  // Reduced motion: the card just hangs there. Keep the static rope as long as the strap's space.
+  useEffect(() => {
+    if (!reduce) return;
+    const el = strapRef.current;
+    if (!el) return;
+    const draw = () => ropeD.set(`M0 0L0 ${el.offsetHeight}`);
+    draw();
+    const ro = new ResizeObserver(draw);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [reduce, ropeD]);
 
   // Scroll → tilt. Decays back to 0 when scrolling stops.
   useEffect(() => {
@@ -89,18 +177,16 @@ export default function IdCard({ imageSrc, altText, name, role, id, checklist }:
     };
   }, [reduce, sv]);
 
+  // Fallback trigger, only while no mascot is driving the drop.
   useEffect(() => {
-    if (dropped) return;
+    if (reduce || guided || selfReleased) return;
     const el = ref.current;
     if (!el) return;
     let raf = 0;
     const check = () => {
       raf = 0;
       const r = el.getBoundingClientRect();
-      if (r.top <= window.innerHeight * 0.3 && r.bottom > 0) {
-        setDropped(true);
-        window.removeEventListener("scroll", onScroll);
-      }
+      if (r.top <= window.innerHeight * 0.3 && r.bottom > 0) setSelfReleased(true);
     };
     const onScroll = () => {
       if (!raf) raf = requestAnimationFrame(check);
@@ -110,19 +196,7 @@ export default function IdCard({ imageSrc, altText, name, role, id, checklist }:
       window.removeEventListener("scroll", onScroll);
       if (raf) cancelAnimationFrame(raf);
     };
-  }, [dropped]);
-
-  // Re-arm: if the card scrolls fully out of view mid-drop, reset so it drops again when it comes back.
-  useEffect(() => {
-    if (reduce || !dropped || landed) return;
-    const el = ref.current;
-    if (!el) return;
-    const io = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) setDropped(false);
-    });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [reduce, dropped, landed]);
+  }, [reduce, guided, selfReleased]);
 
   const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (reduce || !ref.current) return;
@@ -137,68 +211,22 @@ export default function IdCard({ imageSrc, altText, name, role, id, checklist }:
 
   const showBack = flipped || hovering;
 
-  // Runs the drop once. Free fall → the strap snaps taut (overshoot, stretch, rattle) → it settles and swings.
-  useEffect(() => {
-    if (!dropped || reduce) return;
-    let cancelled = false;
-    const controls = [
-      animate(strapBase, [0, 1.12, 0.97, 1], { duration: 0.55, times: [0, 0.5, 0.8, 1], ease: [0.2, 0.9, 0.2, 1] }),
-      animate(dropY, dropKeyframes, {
-        delay: DROP_DELAY,
-        duration: DROP_DURATION,
-        times: dropTimes,
-        ease: [...dropEase],
-        onComplete: () => {
-          if (!cancelled) setLanded(true);
-        },
-      }),
-      animate(dropOpacity, [0, 1], { delay: DROP_DELAY, duration: 0.35, ease: "easeIn" }),
-      animate(squash, [1, 1.05, 0.91, 1.03, 0.99, 1], {
-        delay: DROP_DELAY,
-        duration: DROP_DURATION,
-        times: [0, CATCH_AT - 0.02, CATCH_AT + 0.04, CATCH_AT + 0.14, CATCH_AT + 0.26, 1],
-        ease: ["easeIn", "easeOut", "easeOut", "easeInOut", "easeOut"],
-      }),
-      animate(jolt, [0, 0, -3, 2.4, -1.4, 0.6, 0], {
-        delay: DROP_DELAY,
-        duration: DROP_DURATION,
-        times: [0, CATCH_AT, CATCH_AT + 0.04, CATCH_AT + 0.1, CATCH_AT + 0.17, CATCH_AT + 0.25, 1],
-        ease: "easeOut",
-      }),
-    ];
-    // Pendulum kick at the moment of the catch, so the whole thing swings after the jolt.
-    const kick = window.setTimeout(() => {
-      mx.set(0.9);
-      window.setTimeout(() => mx.set(0), 160);
-    }, (DROP_DELAY + CATCH_AT * DROP_DURATION) * 1000);
-    return () => {
-      cancelled = true;
-      controls.forEach((c) => c.stop());
-      window.clearTimeout(kick);
-      // Back to the held state for a replay (no-op after unmount).
-      strapBase.set(0);
-      dropY.set(DROP_FROM);
-      dropOpacity.set(0);
-      squash.set(1);
-      jolt.set(0);
-      mx.set(0);
-    };
-  }, [dropped, reduce, strapBase, dropY, dropOpacity, squash, jolt, mx]);
-
   return (
     <div className="idcard" ref={ref} onPointerMove={onMove} onPointerLeave={onLeave}>
       <motion.div className="idcard__hang" style={reduce ? undefined : { rotateZ }}>
-        {/* The strap whips down first; once the card overshoots, the strap stretches with it and snaps back. */}
-        <motion.span
-          ref={strapRef}
-          className="idcard__strap"
-          aria-hidden="true"
-          style={reduce ? undefined : { scaleY: strapScaleY }}
-        />
+        {/* Reserves the rope's length; the rope itself is the curve drawn over it. */}
+        <span ref={strapRef} className="idcard__strap" aria-hidden="true" />
+        <svg ref={ropeRef} className="idcard__rope" aria-hidden="true">
+          {/* Narrow screens: the mascot's rope is on the left rail, so this rope hangs from its own peg. */}
+          <motion.circle className="idcard__peg" r="4" style={{ opacity: dropOpacity }} />
+          <motion.path className="rope__base" d={ropeD} />
+          <motion.path className="rope__mid" d={ropeD} />
+          <motion.path className="rope__hi" d={ropeD} />
+        </svg>
 
         <motion.div
           className="idcard__drop"
-          style={reduce ? undefined : { y: dropY, opacity: dropOpacity, scaleY: squash, rotateZ: jolt }}
+          style={reduce ? undefined : { y: dropY, opacity: dropOpacity, scaleX, scaleY }}
         >
           <span className="idcard__clip" aria-hidden="true" />
 

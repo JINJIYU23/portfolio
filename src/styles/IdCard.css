@@ -1,4 +1,4 @@
-/* About: lanyard ID card. Paper tokens only; accent = strap + checkmarks. */
+/* About: ID card on the end of the mascot's rope. Paper tokens only; accent = rope + checkmarks. */
 .idcard {
   --card-w: 17rem;
   --card-h: 27rem; /* enough for the 10.5rem photo plus the text block without overflow */
@@ -18,14 +18,22 @@
   will-change: transform;
 }
 
-.idcard__strap {
-  width: var(--cord-w); height: var(--strap-h);
-  transform-origin: 50% 0;
-  background: linear-gradient(90deg, color-mix(in oklch, var(--color-accent) 70%, black), var(--color-accent) 40%, color-mix(in oklch, var(--color-accent) 85%, white) 55%, color-mix(in oklch, var(--color-accent) 65%, black));
-  box-shadow: 0 0 12px color-mix(in oklch, var(--color-accent) 35%, transparent);
-  border-radius: 0 0 var(--cord-w) var(--cord-w);
-  /* starts flush at the section's top edge, where the hero thread leaves off */
+/* The rope the card hangs on is the mascot's rope continuing (same strokes as .rope in effects.css).
+   .idcard__strap only reserves its length; the rope is a curve drawn from the same point, so it can bow when
+   slack and quiver when it snaps taut (IdCard.tsx). It starts flush at the section's top edge, where the
+   mascot stops. */
+.idcard__strap { width: var(--rope-w); height: var(--strap-h); visibility: hidden; }
+.idcard__rope {
+  position: absolute; left: 50%; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none;
+  filter: drop-shadow(var(--rope-glow)); transition: filter 420ms var(--ease-out);
 }
+.idcard__rope path { stroke-linecap: round; }
+.idcard__rope .rope__base { stroke-width: var(--rope-w); }
+.idcard__rope .rope__mid { stroke-width: calc(var(--rope-w) * 0.62); }
+.idcard__rope .rope__hi { stroke-width: calc(var(--rope-w) * 0.2); }
+.idcard__rope.is-taut { filter: brightness(1.75) drop-shadow(var(--rope-glow)); transition-duration: 0ms; } /* the flash as it catches the card */
+.idcard__peg { display: none; fill: var(--color-rope); }
+@media (max-width: 56rem) { .idcard__peg { display: block; } } /* matches the breakpoint where the rope moves to the left rail */
 .idcard__drop { display: grid; justify-items: center; transform-origin: 50% 0; will-change: transform; }
 .idcard__clip {
   width: 1.6rem; height: 0.9rem; margin-top: -0.25rem;
@@ -108,10 +116,5 @@
 }
 @media (max-width: 40rem) {
   .idcard { --card-w: 15rem; --card-h: 24.5rem; --strap-h: 5rem; }
-  /* no hero thread on phones: fade the strap top so it reads as coming from off-screen */
-  .idcard__strap {
-    mask-image: linear-gradient(to bottom, transparent, black 25%);
-    -webkit-mask-image: linear-gradient(to bottom, transparent, black 25%);
-  }
   .idcard__photo { max-width: 8.5rem; }
 }

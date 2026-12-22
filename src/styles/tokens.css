@@ -1,7 +1,17 @@
 /* Hallmark · tokens · theme: Aurora (atmospheric) · neutrals: cool-neutral (hue 290, chroma 0.006) · paper-band: dark · display-style: display-heavy (Bricolage Grotesque) · accent-hue: warm (pink 5°) */
 :root {
-  /* Lanyard cord: hero thread, Experience spine, ID card strap share this width. */
-  --cord-w: 0.3rem;
+  /* The mascot's rope: from the nav, down through Experience, to the ID card. One rope, so one width and one look.
+     The colour is sampled from the rope drawn inside the mascot images, so the page's rope continues it exactly.
+     (In the hero the rope scales up with the mascot; Climber sets that width itself.) */
+  --rope-w: 3px;
+  --color-rope: rgb(230 88 134);
+  --rope-fill: linear-gradient(90deg,
+    color-mix(in oklch, var(--color-rope) 80%, black) 0 19%,
+    var(--color-rope) 19% 40%,
+    color-mix(in oklch, var(--color-rope) 72%, white) 40% 60%,
+    var(--color-rope) 60% 81%,
+    color-mix(in oklch, var(--color-rope) 80%, black) 81%);
+  --rope-glow: 0 0 5px color-mix(in oklch, var(--color-accent) 30%, transparent);
   /* Paper — dark, tinted toward the pink anchor. Elevation = lighter. */
   --color-paper:      oklch(15% 0.006 290);
   --color-paper-2:    oklch(29% 0.006 290);
