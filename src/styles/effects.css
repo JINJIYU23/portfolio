@@ -21,14 +21,12 @@
 .nav-pill__links a[aria-current="true"] { color: var(--color-ink); background: var(--glass-tint-hover); box-shadow: inset 0 1px 0 var(--glass-hi); }
 .nav-pill__links a { transition: color var(--dur-micro) var(--ease-out), background-color var(--dur-short) var(--ease-out); }
 
-/* ---------- hero · the mascot's place, and copy that makes way ---------- */
+/* ---------- hero · the mascot's place ---------- */
 /* The mascot is the fixed .climber below; .hero__slot (hallmark.css) only keeps its place in the stack.
-   --copy (0..1) and --copy-y (px) are set by Layout.tsx as the page starts to scroll: the copy fades and
-   hangs back so the mascot has room to come down. */
+   The rope starts under the buttons, so nothing crosses the hero and the copy just scrolls away as usual. */
 .hero__stage { position: relative; display: grid; place-items: center; margin-block-end: var(--space-xl); }
-.hero__copy { display: grid; justify-items: center; opacity: calc(1 - var(--copy, 0)); translate: 0 var(--copy-y, 0px); }
+.hero__copy { display: grid; justify-items: center; }
 .hero__eyebrow { margin-block-end: var(--space-sm); }
-.hero[data-copy-gone] .hero__actions { pointer-events: none; }
 @media (max-width: 40rem) { .hero__stage { margin-block-end: var(--space-lg); } }
 
 /* ---------- climbing mascot + rope ---------- */
@@ -43,25 +41,22 @@
 .climber__box { position: relative; aspect-ratio: 0.73397; pointer-events: auto; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
 .climber__frame { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; opacity: 0; filter: drop-shadow(0 16px 20px oklch(0% 0 0 / 0.35)); }
 .climber__frame.is-on { opacity: 1; }
-/* First load: the rope drops, then the mascot slides down it and settles. */
-.climber--intro .climber__drop { animation: climber-in 1050ms 220ms backwards; }
-@keyframes climber-in {
-  0% { translate: 0 -150%; animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5); }
-  55% { translate: 0 5%; animation-timing-function: ease-out; }
-  72% { translate: 0 -2.5%; animation-timing-function: ease-in; }
-  86% { translate: 0 1%; animation-timing-function: ease-out; }
-  100% { translate: 0 0; }
-}
+/* Before the rope: the mascot stands in the hero (front view, no rope). It shares the box with the climbing
+   frames, placed so its face is in the same spot, and .climber__pose moves/scales it to the hero's centre. */
+.climber__stand { inset: auto; height: auto; }
+/* First load: the mascot rises into place. */
+.climber--intro .climber__drop { animation: climber-in 620ms 120ms var(--ease-out) backwards; }
+@keyframes climber-in { from { opacity: 0; translate: 0 12px; } to { opacity: 1; translate: 0 0; } }
 .rope { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; overflow: visible; }
 .rope path, .idcard__rope path { fill: none; }
 .rope__g { filter: drop-shadow(var(--rope-glow)); }
 .rope__base { stroke: color-mix(in oklch, var(--color-rope) 80%, black); }
 .rope__mid { stroke: var(--color-rope); }
 .rope__hi { stroke: color-mix(in oklch, var(--color-rope) 84%, white); }
-.rope--intro { animation: rope-in 320ms var(--ease-out) backwards; }
-@keyframes rope-in { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+/* The knot the rope hangs from, just below the hero's buttons. Shown while the mascot is on the rope. */
+.rope__knot { fill: var(--color-rope); opacity: 0; transition: opacity 200ms var(--ease-out); }
 /* The mascot's face is drawn over the (face-less) images: MascotFace.tsx moves the eyes and swaps these states. */
-.mface { position: absolute; overflow: visible; pointer-events: none; }
+.mface { position: absolute; overflow: visible; pointer-events: none; transition: rotate 160ms var(--ease-out); }
 .mface__ball { transform-box: fill-box; transform-origin: 50% 50%; transition: opacity 140ms var(--ease-out); }
 .mface__squint { opacity: 0; transition: opacity 140ms var(--ease-out); }
 .mface[data-mood="happy"] .mface__ball { opacity: 0; }
@@ -70,13 +65,9 @@
 .mface__o { opacity: 0; transform-box: fill-box; transform-origin: 50% 50%; scale: 0.5; transition: opacity 120ms var(--ease-out), scale 180ms var(--ease-out); }
 .mface[data-mouth="o"] .mface__o { opacity: 1; scale: 1; }
 .mface[data-mouth="o"] .mface__smile { opacity: 0; }
-/* Reduced motion: the mascot just hangs in the hero, on a rope that runs up out of sight. */
-.climber-still { position: absolute; left: 50%; top: 50%; width: var(--climb-w); translate: -74.6% -57.4%; isolation: isolate; }
+/* Reduced motion: the mascot just stands in the hero, where the moving one starts. */
+.climber-still { position: absolute; left: 50%; top: 50%; width: var(--climb-w); translate: -49.57% -47.11%; scale: 1.15; }
 .climber-still .climber__box { pointer-events: none; cursor: auto; }
-.climber-still::before {
-  content: ""; position: absolute; z-index: -1; left: 74.6%; bottom: 80.5%; width: calc(var(--climb-w) * 0.0259); height: 60rem;
-  translate: -50% 0; background: var(--rope-fill); box-shadow: var(--rope-glow);
-}
 @media (max-width: 40rem) { .climber, .climber-still { --climb-w: 9.75rem; } }
 
 /* ---------- about ---------- */
@@ -223,7 +214,9 @@
   .section--experience .head-hang h2 em { text-align: left; }
 }
 @media (max-width: 56rem) {
-  /* Narrow: the rope moves to a rail on the left, cards take the rest, and the year goes above its card. */
+  /* Narrow: the rope moves to a rail on the left, cards take the rest, and the year goes above its card.
+     The title lines up with the cards so the rope (and the mascot on it) passes beside it, not through it. */
+  .section--experience .head-hang { text-align: start; padding-inline-start: calc(5rem + var(--space-md)); }
   .tl { gap: var(--space-xl); }
   .tl__item { grid-template-columns: 5rem minmax(0, 1fr); column-gap: var(--space-md); row-gap: var(--space-xs); }
   .tl__item .tl__year { grid-column: 2; grid-row: 1; justify-self: start; font-size: var(--text-xl); translate: 0 -10px; }

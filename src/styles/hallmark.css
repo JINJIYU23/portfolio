@@ -95,7 +95,7 @@ img { display: block; max-width: 100%; height: auto; }
 .hero__aurora { position: absolute; inset: 0; z-index: -2; pointer-events: none; mask-image: var(--hero-fade); -webkit-mask-image: var(--hero-fade); }
 .hero__spotlight { position: absolute; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(520px circle at var(--mx, 50%) var(--my, 40%), color-mix(in oklch, var(--color-accent) 20%, transparent), transparent 60%); transition: background var(--dur-short) var(--ease-out); mask-image: var(--hero-fade); -webkit-mask-image: var(--hero-fade); }
 .hero__inner { display: grid; justify-items: center; }
-.hero__slot { position: relative; width: 12rem; height: 17rem; } /* the climbing mascot's place; see Climber */
+.hero__slot { position: relative; width: 13.5rem; height: 15rem; } /* the mascot's place; see Climber */
 .hero__title { font-size: clamp(1.375rem, 1.2vw + 0.9rem, 2rem); font-weight: 600; max-width: 30ch; min-height: 1.4em; letter-spacing: -0.01em; }
 .hero__title .text-type { white-space: normal; }
 .hero__title .text-type__cursor { color: var(--color-accent); }
@@ -103,7 +103,7 @@ img { display: block; max-width: 100%; height: auto; }
 .hero__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-sm); margin-block-start: var(--space-xl); }
 @media (max-width: 40rem) {
   .hero { padding-block-start: calc(var(--space-2xl) + var(--space-xl)); }
-  .hero__slot { width: 8rem; height: 11.5rem; }
+  .hero__slot { width: 9rem; height: 10rem; }
   .hero__title { min-height: 2.8em; }
 }
 
