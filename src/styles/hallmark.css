@@ -95,7 +95,7 @@ img { display: block; max-width: 100%; height: auto; }
 .hero__aurora { position: absolute; inset: 0; z-index: -2; pointer-events: none; mask-image: var(--hero-fade); -webkit-mask-image: var(--hero-fade); }
 .hero__spotlight { position: absolute; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(520px circle at var(--mx, 50%) var(--my, 40%), color-mix(in oklch, var(--color-accent) 20%, transparent), transparent 60%); transition: background var(--dur-short) var(--ease-out); mask-image: var(--hero-fade); -webkit-mask-image: var(--hero-fade); }
 .hero__inner { display: grid; justify-items: center; }
-.hero__mascot { width: min(56vw, 15rem); margin-block-end: var(--space-xl); }
+.hero__slot { position: relative; width: 12rem; height: 17rem; } /* the climbing mascot's place; see Climber */
 .hero__title { font-size: clamp(1.375rem, 1.2vw + 0.9rem, 2rem); font-weight: 600; max-width: 30ch; min-height: 1.4em; letter-spacing: -0.01em; }
 .hero__title .text-type { white-space: normal; }
 .hero__title .text-type__cursor { color: var(--color-accent); }
@@ -103,7 +103,7 @@ img { display: block; max-width: 100%; height: auto; }
 .hero__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-sm); margin-block-start: var(--space-xl); }
 @media (max-width: 40rem) {
   .hero { padding-block-start: calc(var(--space-2xl) + var(--space-xl)); }
-  .hero__mascot { width: 9rem; margin-block-end: var(--space-lg); }
+  .hero__slot { width: 8rem; height: 11.5rem; }
   .hero__title { min-height: 2.8em; }
 }
 
@@ -176,7 +176,7 @@ button:disabled, [aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; poi
 .link-plain { display: inline-flex; align-items: center; gap: 0.3em; min-height: 40px; padding-inline: var(--space-xs); color: var(--color-ink-2); font-size: var(--text-sm); text-decoration: underline; text-decoration-color: var(--color-rule-2); text-underline-offset: 0.2em; white-space: nowrap; border-radius: var(--radius-input); transition: color var(--dur-micro) var(--ease-out), text-decoration-color var(--dur-micro) var(--ease-out); }
 @media (hover: hover) { .link-plain:hover { color: var(--color-ink); text-decoration-color: var(--color-accent); } }
 
-/* ---------- about · ID card hangs centred from the hero thread, text below ---------- */
+/* ---------- about · ID card hangs centred on the end of the mascot's rope, text below ---------- */
 .section--about { padding-block-start: 0; }
 .about { display: grid; justify-items: center; max-width: 60rem; margin-inline: auto; }
 .about__head { margin-block-start: var(--space-2xl); padding-block-end: 0; }

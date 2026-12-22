@@ -10,7 +10,7 @@ const WHAT_I_AM = [
   "코드 리뷰와 피어 리뷰로 함께 자라는 팀원",
 ];
 
-// About: the Experience spine runs into the lanyard, so the ID card hangs centred at the very top;
+// About: the mascot's rope ends here, so the ID card it drops hangs centred at the very top;
 // the section title and Q&A follow underneath.
 export default function Moto() {
   return (

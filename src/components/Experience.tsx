@@ -1,7 +1,6 @@
-import { useEffect, useRef } from "react";
 import SectionLayout from "../layout/SectionLayout";
 import useInView from "../hooks/useInView";
-import useReducedMotion from "../hooks/useReducedMotion";
+import { useDescent } from "../lib/descentStore";
 import CountUp, { CountUpText } from "./CountUp";
 
 interface Entry {
@@ -66,11 +65,20 @@ const ENTRIES: Entry[] = [
   },
 ];
 
-// Timeline: centre spine, big year per entry, cards alternate left/right and reveal one by one. Numbers count up.
-function TimelineItem({ entry, side }: { entry: Entry; side: "left" | "right" }) {
-  const [ref, inView] = useInView<HTMLLIElement>(0.3);
+// Timeline: the rope runs down the centre with one bead per entry. Cards alternate left/right, the year sits on the
+// other side of the bead (off the rope, so the mascot never covers it). Numbers count up.
+// An entry appears when the climbing mascot reaches its bead; its bead shows only while the mascot is below it
+// (the rope exists only above the mascot) or once the ID card has dropped and the rope runs all the way down.
+// Without the mascot (reduced motion) entries simply reveal as they scroll into view.
+function TimelineItem({ entry, side, index }: { entry: Entry; side: "left" | "right"; index: number }) {
+  const [ref, seen] = useInView<HTMLLIElement>(0.3);
+  const guided = useDescent((s) => s.active);
+  const reached = useDescent((s) => s.revealed > index);
+  const onRope = useDescent((s) => s.passed > index || s.dropped);
+  const inView = guided ? reached : seen;
+  const lit = guided ? onRope : seen;
   return (
-    <li className={`tl__item tl__item--${side}${inView ? " is-in" : ""}`} ref={ref}>
+    <li className={`tl__item tl__item--${side}${inView ? " is-in" : ""}${lit ? " is-lit" : ""}`} ref={ref}>
       <p className="tl__year" aria-hidden="true">
         <CountUp to={entry.year} active={inView} />
       </p>
@@ -95,37 +103,9 @@ function TimelineItem({ entry, side }: { entry: Entry; side: "left" | "right" })
   );
 }
 
-// The spine is the lanyard strap continuing down from the hero thread. It is drawn as you scroll:
-// its tip tracks a line 60% down the viewport, so it never runs ahead of what you've read.
-// --spine (0..1) is set on the section; the ID card in About hangs off its end.
+// The rope itself is drawn by Climber (it only exists above the mascot). The static spine below is the
+// reduced-motion stand-in: a plain rope down the whole section, shown only when nothing moves.
 export default function Experience() {
-  const ref = useRef<HTMLDivElement>(null);
-  const reduce = useReducedMotion();
-
-  useEffect(() => {
-    const el = ref.current?.parentElement;
-    if (!el || reduce) return;
-    let raf = 0;
-    const update = () => {
-      raf = 0;
-      const r = el.getBoundingClientRect();
-      const p = (window.innerHeight * 0.6 - r.top) / r.height;
-      el.style.setProperty("--spine", `${Math.min(1, Math.max(0, p))}`);
-    };
-    const onScroll = () => {
-      if (!raf) raf = requestAnimationFrame(update);
-    };
-    update();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-      if (raf) cancelAnimationFrame(raf);
-      el.style.removeProperty("--spine");
-    };
-  }, [reduce]);
-
   return (
     <SectionLayout
       id="experience"
@@ -134,10 +114,10 @@ export default function Experience() {
       accent="experience."
       className="section--experience"
     >
-      <div className="xp-spine" ref={ref} aria-hidden="true" />
+      <div className="xp-spine" aria-hidden="true" />
       <ol className="tl">
         {ENTRIES.map((e, i) => (
-          <TimelineItem key={e.title} entry={e} side={i % 2 === 0 ? "left" : "right"} />
+          <TimelineItem key={e.title} entry={e} side={i % 2 === 0 ? "left" : "right"} index={i} />
         ))}
       </ol>
     </SectionLayout>

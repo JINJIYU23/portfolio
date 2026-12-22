@@ -1,6 +1,6 @@
 /* Motion & effect add-ons layered on hallmark.css:
- * reveal · eyebrow/accent titles · nav scroll-spy · hero parallax + lanyard thread · periodic table ·
- * work accordion · timeline · contact pinned title hand-off + band.
+ * reveal · eyebrow/accent titles · nav scroll-spy · hero slot + climbing mascot and its rope · periodic table ·
+ * work accordion · rope timeline · contact pinned title hand-off + band.
  * ID card lives in IdCard.css. */
 
 /* ---------- scroll reveal ---------- */
@@ -21,35 +21,63 @@
 .nav-pill__links a[aria-current="true"] { color: var(--color-ink); background: var(--glass-tint-hover); box-shadow: inset 0 1px 0 var(--glass-hi); }
 .nav-pill__links a { transition: color var(--dur-micro) var(--ease-out), background-color var(--dur-short) var(--ease-out); }
 
-/* ---------- hero · parallax stage + lanyard thread ---------- */
-/* --scroll (px) and --progress (0..1) are set by Layout.tsx. Mascot moves at 0.18×. */
-.hero__eyebrow { margin-block-end: var(--space-lg); }
+/* ---------- hero · the mascot's place, and copy that makes way ---------- */
+/* The mascot is the fixed .climber below; .hero__slot (hallmark.css) only keeps its place in the stack.
+   --copy (0..1) and --copy-y (px) are set by Layout.tsx as the page starts to scroll: the copy fades and
+   hangs back so the mascot has room to come down. */
 .hero__stage { position: relative; display: grid; place-items: center; margin-block-end: var(--space-xl); }
-.hero__stage .hero__mascot {
-  position: relative; z-index: 1; margin-block-end: 0;
-  translate: 0 calc(var(--scroll, 0px) * 0.18);
+.hero__copy { display: grid; justify-items: center; opacity: calc(1 - var(--copy, 0)); translate: 0 var(--copy-y, 0px); }
+.hero__eyebrow { margin-block-end: var(--space-sm); }
+.hero[data-copy-gone] .hero__actions { pointer-events: none; }
+@media (max-width: 40rem) { .hero__stage { margin-block-end: var(--space-lg); } }
+
+/* ---------- climbing mascot + rope ---------- */
+/* One fixed element travels hero → Experience → ID card; Climber.tsx sets its transform every frame.
+   --climb-w is the image width at hero size. The rope is three stacked strokes (dark base, colour, highlight)
+   whose width follows the rope drawn inside the mascot images. */
+.climber, .climber-still { --climb-w: 14.5rem; }
+.climber {
+  position: fixed; left: 0; top: 0; z-index: calc(var(--z-sticky) - 1); width: var(--climb-w);
+  transform-origin: 0 0; will-change: transform; pointer-events: none; visibility: hidden;
 }
-/* Thread: grows from the mascot's feet as you scroll and runs off the hero's bottom edge,
-   where the Experience spine picks it up. All three pieces share the thin cord look (--cord-w). */
-.hero__thread {
-  position: absolute; left: 50%; top: 100%; z-index: 0;
-  width: var(--cord-w); height: 200vh;
-  translate: -50% calc(var(--scroll, 0px) * 0.18 - 1rem);
-  transform-origin: 50% 0;
-  scale: 1 var(--progress, 0);
-  background: linear-gradient(90deg, color-mix(in oklch, var(--color-accent) 70%, black), var(--color-accent) 40%, color-mix(in oklch, var(--color-accent) 85%, white) 55%, color-mix(in oklch, var(--color-accent) 65%, black));
-  box-shadow: 0 0 12px color-mix(in oklch, var(--color-accent) 35%, transparent);
-  opacity: var(--progress, 0);
-  pointer-events: none;
+.climber__box { position: relative; aspect-ratio: 0.73397; pointer-events: auto; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
+.climber__frame { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; opacity: 0; filter: drop-shadow(0 16px 20px oklch(0% 0 0 / 0.35)); }
+.climber__frame.is-on { opacity: 1; }
+/* First load: the rope drops, then the mascot slides down it and settles. */
+.climber--intro .climber__drop { animation: climber-in 1050ms 220ms backwards; }
+@keyframes climber-in {
+  0% { translate: 0 -150%; animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5); }
+  55% { translate: 0 5%; animation-timing-function: ease-out; }
+  72% { translate: 0 -2.5%; animation-timing-function: ease-in; }
+  86% { translate: 0 1%; animation-timing-function: ease-out; }
+  100% { translate: 0 0; }
 }
-@media (max-width: 40rem) {
-  .hero__stage { margin-block-end: var(--space-lg); }
-  .hero__thread { display: none; }
+.rope { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; overflow: visible; }
+.rope path, .idcard__rope path { fill: none; }
+.rope__g { filter: drop-shadow(var(--rope-glow)); }
+.rope__base { stroke: color-mix(in oklch, var(--color-rope) 80%, black); }
+.rope__mid { stroke: var(--color-rope); }
+.rope__hi { stroke: color-mix(in oklch, var(--color-rope) 84%, white); }
+.rope--intro { animation: rope-in 320ms var(--ease-out) backwards; }
+@keyframes rope-in { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+/* The mascot's face is drawn over the (face-less) images: MascotFace.tsx moves the eyes and swaps these states. */
+.mface { position: absolute; overflow: visible; pointer-events: none; }
+.mface__ball { transform-box: fill-box; transform-origin: 50% 50%; transition: opacity 140ms var(--ease-out); }
+.mface__squint { opacity: 0; transition: opacity 140ms var(--ease-out); }
+.mface[data-mood="happy"] .mface__ball { opacity: 0; }
+.mface[data-mood="happy"] .mface__squint { opacity: 1; }
+.mface__smile { transition: opacity 120ms var(--ease-out); }
+.mface__o { opacity: 0; transform-box: fill-box; transform-origin: 50% 50%; scale: 0.5; transition: opacity 120ms var(--ease-out), scale 180ms var(--ease-out); }
+.mface[data-mouth="o"] .mface__o { opacity: 1; scale: 1; }
+.mface[data-mouth="o"] .mface__smile { opacity: 0; }
+/* Reduced motion: the mascot just hangs in the hero, on a rope that runs up out of sight. */
+.climber-still { position: absolute; left: 50%; top: 50%; width: var(--climb-w); translate: -74.6% -57.4%; isolation: isolate; }
+.climber-still .climber__box { pointer-events: none; cursor: auto; }
+.climber-still::before {
+  content: ""; position: absolute; z-index: -1; left: 74.6%; bottom: 80.5%; width: calc(var(--climb-w) * 0.0259); height: 60rem;
+  translate: -50% 0; background: var(--rope-fill); box-shadow: var(--rope-glow);
 }
-@media (prefers-reduced-motion: reduce) {
-  .hero__stage .hero__mascot { translate: none; }
-  .hero__thread { display: none; }
-}
+@media (max-width: 40rem) { .climber, .climber-still { --climb-w: 9.75rem; } }
 
 /* ---------- about ---------- */
 .about__quote { margin: var(--space-xl) 0 0; padding-inline-start: var(--space-md); border-inline-start: 2px solid var(--color-accent); font-family: var(--font-accent); font-style: italic; font-size: var(--text-xl); color: var(--color-ink-2); }
@@ -162,49 +190,56 @@
 }
 @media (prefers-reduced-motion: reduce) { .acc__item, .acc__body { transition: none; } }
 
-/* ---------- experience · lanyard-spine timeline ---------- */
-/* The spine is the lanyard cord: same thin cord as the hero thread and the ID card strap.
-   It is drawn top-down by --spine (0..1, set in Experience.tsx) and runs flush from the section's
-   top edge (= hero bottom) to its bottom edge (= About top, where the card's strap takes over). */
+/* ---------- experience · rope timeline ---------- */
+/* The rope runs down the centre with one bead per entry. Climber draws it, and only above the mascot;
+   an entry (.is-in) appears when the mascot reaches its bead, and the bead shows (.is-lit) while it is on the rope.
+   The year sits beside the bead, opposite the card, so the mascot passing down the rope never covers it. */
 .section--experience { position: relative; padding-block-start: 0; }
 .section--experience .head-hang { position: relative; z-index: 1; padding-block-start: var(--space-3xl); }
-.section--experience .head-hang h2 { display: inline-block; padding-inline: var(--space-md); background: var(--color-paper); }
-.xp-spine {
-  position: absolute; left: 50%; top: 0; bottom: 0; z-index: 0;
-  width: var(--cord-w); translate: -50% 0;
-  transform-origin: 50% 0;
-  scale: 1 var(--spine, 1);
-  background: linear-gradient(90deg, color-mix(in oklch, var(--color-accent) 70%, black), var(--color-accent) 40%, color-mix(in oklch, var(--color-accent) 85%, white) 55%, color-mix(in oklch, var(--color-accent) 65%, black));
-  box-shadow: 0 0 12px color-mix(in oklch, var(--color-accent) 35%, transparent);
-  pointer-events: none;
-}
+.xp-spine { display: none; } /* reduced-motion stand-in for the rope, see the end of this block */
 .tl { position: relative; list-style: none; margin: 0 auto; padding: var(--space-md) 0; max-width: 64rem; display: grid; gap: var(--space-2xl); }
-.tl__item { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 5rem minmax(0, 1fr); align-items: center; column-gap: var(--space-lg); }
-.tl__year { grid-column: 2; grid-row: 1; justify-self: center; font-family: var(--font-display); font-weight: 700; font-size: var(--text-xl); letter-spacing: -0.03em; color: var(--color-ink); font-variant-numeric: tabular-nums; z-index: 1; background: var(--color-paper); padding-block: var(--space-xs); }
-.tl__dot { grid-column: 2; grid-row: 1; justify-self: center; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--color-paper); border: 2px solid var(--color-accent); box-shadow: 0 0 0 3px var(--color-paper), 0 0 10px color-mix(in oklch, var(--color-accent) 40%, transparent); translate: 0 1.9rem; z-index: 1; }
+.tl__item { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 7rem minmax(0, 1fr); align-items: center; column-gap: var(--space-lg); }
+.tl__year { grid-row: 1; font-family: var(--font-display); font-weight: 700; font-size: clamp(2.25rem, 3.2vw, 3rem); line-height: 1; letter-spacing: -0.035em; color: var(--color-ink); font-variant-numeric: tabular-nums; }
+.tl__item--left .tl__year { grid-column: 3; justify-self: start; }
+.tl__item--right .tl__year { grid-column: 1; justify-self: end; }
+.tl__dot { grid-column: 2; grid-row: 1; justify-self: center; width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--color-rope); box-shadow: inset 0 1px 0 oklch(100% 0 0 / 0.45), 0 0 10px color-mix(in oklch, var(--color-accent) 55%, transparent); z-index: 1; }
 .tl__card { grid-row: 1; background: var(--color-paper-2); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-glass); padding: var(--space-lg); }
 .tl__item--left .tl__card { grid-column: 1; }
 .tl__item--right .tl__card { grid-column: 3; }
 .tl__date { font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: 0.06em; color: var(--color-muted); font-variant-numeric: tabular-nums; }
 .tl__title { font-size: var(--text-lg); margin-block-start: var(--space-2xs); display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-xs) var(--space-sm); }
-/* reveal: year drops in, card slides from its side */
-.tl__year, .tl__dot, .tl__card { opacity: 0; transition: opacity 650ms var(--ease-out), translate 650ms var(--ease-out); }
-.tl__year { translate: 0 -10px; }
-.tl__item--left .tl__card { translate: -24px 0; }
-.tl__item--right .tl__card { translate: 24px 0; }
+/* reveal: the card slides in from its side, the year from the other; the bead pops as the mascot touches it */
+.tl__year, .tl__card { opacity: 0; transition: opacity 650ms var(--ease-out), translate 650ms var(--ease-out); }
+.tl__dot { opacity: 0; transition: opacity 300ms var(--ease-out); }
+.tl__item--left .tl__card, .tl__item--right .tl__year { translate: -24px 0; }
+.tl__item--right .tl__card, .tl__item--left .tl__year { translate: 24px 0; }
 .tl__item.is-in .tl__year, .tl__item.is-in .tl__card { opacity: 1; translate: 0 0; }
-.tl__item.is-in .tl__dot { opacity: 1; transition-delay: 200ms; }
-@media (max-width: 56rem) {
-  .xp-spine { left: 2.5rem; }
-  .section--experience .head-hang h2 { padding-inline: 0; background: transparent; }
-  .tl { gap: var(--space-xl); }
-  .tl__item { grid-template-columns: 5rem minmax(0, 1fr); column-gap: var(--space-md); }
-  .tl__year { grid-column: 1; font-size: var(--text-md); align-self: start; }
-  .tl__dot { grid-column: 1; translate: 0 1.6rem; }
-  .tl__item--left .tl__card, .tl__item--right .tl__card { grid-column: 2; translate: 16px 0; }
-  .tl__item.is-in .tl__card { translate: 0 0; }
+.tl__item.is-in.is-lit .tl__dot { opacity: 1; animation: tl-bead 520ms var(--ease-out); }
+@keyframes tl-bead { 0% { scale: 1; } 30% { scale: 2; } 100% { scale: 1; } }
+@media (min-width: 56rem) {
+  /* The title parts around the rope instead of hiding it: "Education &" | rope | "experience." */
+  .section--experience .head-hang .eyebrow { width: calc(50% - 1.5rem); max-width: none; margin-inline: 0; text-align: right; }
+  .section--experience .head-hang h2 { display: grid; grid-template-columns: 1fr 1fr; column-gap: 3rem; text-align: right; }
+  .section--experience .head-hang h2 em { text-align: left; }
 }
-@media (prefers-reduced-motion: reduce) { .tl__year, .tl__dot, .tl__card { opacity: 1; translate: none; transition: none; } .xp-spine { scale: 1 1; } }
+@media (max-width: 56rem) {
+  /* Narrow: the rope moves to a rail on the left, cards take the rest, and the year goes above its card. */
+  .tl { gap: var(--space-xl); }
+  .tl__item { grid-template-columns: 5rem minmax(0, 1fr); column-gap: var(--space-md); row-gap: var(--space-xs); }
+  .tl__item .tl__year { grid-column: 2; grid-row: 1; justify-self: start; font-size: var(--text-xl); translate: 0 -10px; }
+  .tl__dot { grid-column: 1; grid-row: 1 / span 2; }
+  .tl__item .tl__card { grid-column: 2; grid-row: 2; translate: 16px 0; }
+  .tl__item.is-in .tl__year, .tl__item.is-in .tl__card { translate: 0 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tl__year, .tl__dot, .tl__card, .tl__item .tl__year, .tl__item .tl__card { opacity: 1; translate: none; transition: none; }
+  .tl__item.is-in.is-lit .tl__dot { animation: none; }
+  /* Nothing moves, so the whole rope is simply there. */
+  .xp-spine { display: block; position: absolute; left: 50%; top: 0; bottom: 0; z-index: 0; width: var(--rope-w); translate: -50% 0; background: var(--rope-fill); box-shadow: var(--rope-glow); pointer-events: none; }
+}
+@media (prefers-reduced-motion: reduce) and (max-width: 56rem) {
+  .xp-spine { left: calc(var(--page-gutter) + 2.5rem); }
+}
 
 /* ---------- contact · statement + sliding band ---------- */
 /* The stage is pinned for ~100vh (GSAP ScrollTrigger). Two headers share one box: A "and counting." lies absolutely over B;
